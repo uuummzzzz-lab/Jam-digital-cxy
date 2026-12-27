@@ -73,6 +73,61 @@ jobs:
               w.writeframes(bytes(data))
           PY
 
+      - name: Alarm layar penuh
+        run: |
+          python3 - <<'PY'
+          def patch(path, old, new):
+              s = open(path).read()
+              assert old in s, 'tidak ketemu: ' + old
+              open(path, 'w').write(s.replace(old, new, 1))
+          m = 'node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.java'
+          patch(m, 'createActionIntents(localNotification, mBuilder);', """createActionIntents(localNotification, mBuilder);
+                  if ("alarm3".equals(channelId)) {
+                      Intent full = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                      full.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                      mBuilder.setFullScreenIntent(PendingIntent.getActivity(context, localNotification.getId() ^ 0x40000000, full,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE), true);
+                      mBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
+                      mBuilder.setCategory(NotificationCompat.CATEGORY_ALARM);
+                      mBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+                  }""")
+          patch(m, 'Notification buildNotification = mBuilder.build();', """Notification buildNotification = mBuilder.build();
+                  if ("alarm3".equals(channelId)) buildNotification.flags |= Notification.FLAG_INSISTENT;""")
+          c = m.replace('LocalNotificationManager', 'NotificationChannelManager')
+          patch(c, 'AudioAttributes.USAGE_NOTIFICATION', 'AudioAttributes.USAGE_ALARM')
+          t = m.replace('LocalNotificationManager', 'TimedNotificationPublisher')
+          patch(t, 'notificationManager.notify(id, notification);', """notificationManager.notify(id, notification);
+                  if (Build.VERSION.SDK_INT >= 26 && "alarm3".equals(notification.getChannelId())
+                          && android.provider.Settings.canDrawOverlays(context)) {
+                      Intent full = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                      full.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                      context.startActivity(full);
+                  }""")
+          patch(t, 'alarmManager.setExact(AlarmManager.RTC, trigger, pendingIntent);',
+              'alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pendingIntent);')
+          j = 'android/app/src/main/java/com/c3xy/jam/MainActivity.java'
+          patch(j, 'public class MainActivity extends BridgeActivity {}', """public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(android.os.Bundle state) {
+                  super.onCreate(state);
+                  if (!android.provider.Settings.canDrawOverlays(this)) {
+                      new android.app.AlertDialog.Builder(this)
+                          .setTitle("Izin layar penuh")
+                          .setMessage("Aktifkan 'Tampil di atas aplikasi lain' agar layar alarm muncul saat HP sedang dipakai.")
+                          .setPositiveButton("Buka pengaturan", (d, w) -> startActivity(new android.content.Intent(
+                              android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                              android.net.Uri.parse("package:" + getPackageName()))))
+                          .setNegativeButton("Nanti", null)
+                          .show();
+                  }
+              }
+          }""")
+          a = 'android/app/src/main/AndroidManifest.xml'
+          patch(a, 'android:name=".MainActivity"', 'android:name=".MainActivity" android:showWhenLocked="true" android:turnScreenOn="true"')
+          patch(a, '</manifest>', '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n</manifest>')
+          patch(a, '</manifest>', '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />\n</manifest>')
+          PY
+
       - name: Build APK
         run: |
           cd android
