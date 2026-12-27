@@ -33,12 +33,21 @@ button:hover,button.on{background:var(--c);color:var(--bg);text-shadow:none}
 #intro{display:none;background:#000;padding:0}
 #intro video{width:100%;height:100%;object-fit:contain}
 #skip{position:absolute;right:12px;bottom:24px}
-footer{text-align:center;padding:8px 0 16px}
+footer{text-align:center;padding:6px 0}
+body{height:100vh;height:100dvh;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column}
+#tabs{display:flex;gap:4px;margin-bottom:8px}
+#tabs button{flex:1;padding:8px 0;font-size:12px}
+#pages{flex:1;min-height:0;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#pages>section{flex:0 0 100%;min-width:0;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;margin:0}
 </style>
 </head>
 <body>
 <main>
 <h1 style="font-size:18px;text-align:center;margin-bottom:8px">JAM DIGITAL CXY</h1>
+<nav id="tabs"></nav>
+<div style="text-align:center;font-size:12px">&lt;&lt; geser ke samping &gt;&gt;</div>
+<div id="pages">
 <section>
   <div id="prompt">user@jam:~$ ./clock</div>
   <div id="clock">--:--:--</div>
@@ -108,6 +117,7 @@ footer{text-align:center;padding:8px 0 16px}
     <span>$</span><input id="cmd" class="grow" placeholder="ketik: help" autocomplete="off" autocapitalize="off">
   </form>
 </section>
+</div>
 <footer>c3xy_01</footer>
 </main>
 
@@ -252,11 +262,11 @@ function syncNative(){
     let perm = await LN.checkPermissions();
     if (perm.display !== 'granted') perm = await LN.requestPermissions();
     if (perm.display !== 'granted') return log('izin notifikasi ditolak');
-    await LN.createChannel({id: 'alarm', name: 'Alarm', importance: 5, visibility: 1, vibration: true});
+    await LN.createChannel({id: 'alarm2', name: 'Alarm bersuara', sound: 'alarm.wav', importance: 5, visibility: 1, vibration: true});
     const old = await LN.getPending();
     if (old.notifications.length) await LN.cancel({notifications: old.notifications.map(n => ({id: n.id}))});
     const list = [];
-    const add = (id, body, schedule) => list.push({id, title: 'ALARM', body, channelId: 'alarm', schedule: {...schedule, allowWhileIdle: true}});
+    const add = (id, body, schedule) => list.push({id, title: 'ALARM', body, channelId: 'alarm2', schedule: {...schedule, allowWhileIdle: true}});
     alarms.forEach(a => {
       const base = (a.id % 100000000) * 10, body = `${a.time} - ${a.label}`;
       const [hour, minute] = a.time.split(':').map(Number);
@@ -273,7 +283,7 @@ $('notifTest').onclick = async () => {
   if (!LN) return log('tes ini hanya jalan di APK');
   syncNative(); await syncing;
   if ((await LN.checkPermissions()).display !== 'granted') return;
-  await LN.schedule({notifications: [{id: 2, title: 'ALARM', body: 'Tes notifikasi berhasil', channelId: 'alarm',
+  await LN.schedule({notifications: [{id: 2, title: 'ALARM', body: 'Tes notifikasi berhasil', channelId: 'alarm2',
     schedule: {at: new Date(Date.now() + 10000), allowWhileIdle: true}}]});
   log('keluar dari aplikasi sekarang, tunggu 10 detik');
 };
@@ -396,6 +406,18 @@ $('welcome').onsubmit = e => {
   $('vid').play().catch(endIntro);
 };
 $('vid').onended = $('vid').onerror = $('skip').onclick = endIntro;
+
+/* ---------- Menu geser ---------- */
+const pages = $('pages');
+['JAM','ALARM','TIMER','STOPWATCH','KONSOL'].forEach((name,i) => {
+  const b = document.createElement('button'); b.textContent = name; b.className = i ? '' : 'on';
+  b.onclick = () => pages.scrollTo({left: i * (pages.clientWidth + 12), behavior: 'smooth'});
+  $('tabs').append(b);
+});
+pages.onscroll = () => {
+  const n = Math.round(pages.scrollLeft / (pages.clientWidth + 12));
+  [...$('tabs').children].forEach((b,i) => b.classList.toggle('on', i === n));
+};
 
 /* ---------- Mulai ---------- */
 const saved = load('theme', '#33ff66');
