@@ -54,6 +54,25 @@ jobs:
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+      - name: Buat suara alarm
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          python3 - <<'PY'
+          import wave, struct, math
+          rate = 22050
+          data = bytearray()
+          for i in range(rate * 28):
+              t = i / rate
+              on = (t % 1.0) < 0.6 and (t % 0.15) < 0.1
+              v = (12000 if math.sin(2 * math.pi * 1500 * t) > 0 else -12000) if on else 0
+              data += struct.pack('<h', v)
+          with wave.open('android/app/src/main/res/raw/alarm.wav', 'wb') as w:
+              w.setnchannels(1)
+              w.setsampwidth(2)
+              w.setframerate(rate)
+              w.writeframes(bytes(data))
+          PY
+
       - name: Build APK
         run: |
           cd android
