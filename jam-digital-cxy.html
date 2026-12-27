@@ -36,17 +36,24 @@ button:hover,button.on{background:var(--c);color:var(--bg);text-shadow:none}
 footer{text-align:center;padding:6px 0}
 body{height:100vh;height:100dvh;overflow:hidden}
 main{height:100%;display:flex;flex-direction:column}
-#tabs{display:flex;gap:4px;margin-bottom:8px}
+#tabs{display:flex;gap:4px;margin-top:8px}
 #tabs button{flex:1;padding:8px 0;font-size:12px}
 #pages{flex:1;min-height:0;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
 #pages>section{flex:0 0 100%;min-width:0;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;margin:0}
+#rain{position:absolute;inset:0;width:100%;height:100%;opacity:.45}
+#ring>*:not(#rain){position:relative;background:var(--bg);padding:4px 12px}
+#ring h1{animation:glitch .7s steps(2) infinite}
+#err{font-size:12px;height:110px;overflow:hidden;white-space:pre;text-align:left;color:#ff3b3b;text-shadow:0 0 6px #ff3b3b}
+@keyframes glitch{0%{transform:translate(0);text-shadow:3px 0 #ff003c,-3px 0 #00e5ff}50%{transform:translate(-4px,2px) skewX(12deg);text-shadow:-5px 0 #ff003c,5px 0 #00e5ff}100%{transform:translate(3px,-1px) skewX(-8deg)}}
+#ring>.run{position:absolute;left:0;right:0;overflow:hidden;white-space:nowrap;text-align:left;padding:4px 0;color:#ff3b3b;text-shadow:0 0 6px #ff3b3b}
+.run span{display:inline-block;animation:run 14s linear infinite}
+.run.rev span{animation-direction:reverse}
+@keyframes run{to{transform:translateX(-50%)}}
 </style>
 </head>
 <body>
 <main>
 <h1 style="font-size:18px;text-align:center;margin-bottom:8px">JAM DIGITAL CXY</h1>
-<nav id="tabs"></nav>
-<div style="text-align:center;font-size:12px">&lt;&lt; geser ke samping &gt;&gt;</div>
 <div id="pages">
 <section>
   <div id="prompt">user@jam:~$ ./clock</div>
@@ -118,6 +125,7 @@ main{height:100%;display:flex;flex-direction:column}
   </form>
 </section>
 </div>
+<nav id="tabs"></nav>
 <footer>c3xy_01</footer>
 </main>
 
@@ -134,7 +142,12 @@ main{height:100%;display:flex;flex-direction:column}
 </div>
 
 <div id="ring">
-  <h1>!! ALARM !!</h1>
+  <canvas id="rain"></canvas>
+  <div class="run" style="top:40px"><span></span></div>
+  <div class="run rev" style="bottom:40px"><span></span></div>
+  <h1>!! ERROR !!</h1>
+  <div>JAM DIGITAL CXY</div>
+  <div id="err"></div>
   <div id="ringText"></div>
   <button id="snz">[snooze]</button>
   <button id="off">[matikan]</button>
@@ -257,20 +270,21 @@ $('file').onchange = e => {
 const LN = window.Capacitor?.Plugins?.LocalNotifications;
 let syncing = Promise.resolve();
 function syncNative(){
+  store('tEnd', tEnd);
   if (!LN) return;
   syncing = syncing.then(async () => {
     let perm = await LN.checkPermissions();
     if (perm.display !== 'granted') perm = await LN.requestPermissions();
     if (perm.display !== 'granted') return log('izin notifikasi ditolak');
-    await LN.createChannel({id: 'alarm2', name: 'Alarm bersuara', sound: 'alarm.wav', importance: 5, visibility: 1, vibration: true});
+    await LN.createChannel({id: 'alarm3', name: 'Alarm layar penuh', sound: 'alarm.wav', importance: 5, visibility: 1, vibration: true});
     const old = await LN.getPending();
     if (old.notifications.length) await LN.cancel({notifications: old.notifications.map(n => ({id: n.id}))});
     const list = [];
-    const add = (id, body, schedule) => list.push({id, title: 'ALARM', body, channelId: 'alarm2', schedule: {...schedule, allowWhileIdle: true}});
+    const add = (id, body, schedule) => list.push({id, title: '!! ERROR !! JAM DIGITAL CXY', body, channelId: 'alarm3', schedule: {...schedule, allowWhileIdle: true}});
     alarms.forEach(a => {
       const base = (a.id % 100000000) * 10, body = `${a.time} - ${a.label}`;
       const [hour, minute] = a.time.split(':').map(Number);
-      if (a.on && a.days.length) a.days.forEach(d => add(base + d, body, {on: {weekday: d + 1, hour, minute}}));
+      if (a.on && a.days.length) a.days.forEach(d => add(base + d, body, {on: {weekday: d + 1, hour, minute, second: 0}}));
       else if (a.on && a.next > Date.now()) add(base + 7, body, {at: new Date(a.next)});
       if (a.snoozeAt > Date.now()) add(base + 8, body, {at: new Date(a.snoozeAt)});
     });
@@ -279,13 +293,14 @@ function syncNative(){
   }).catch(e => log('notifikasi gagal: ' + e.message));
 }
 
-$('notifTest').onclick = async () => {
+$('notifTest').onclick = () => {
   if (!LN) return log('tes ini hanya jalan di APK');
-  syncNative(); await syncing;
-  if ((await LN.checkPermissions()).display !== 'granted') return;
-  await LN.schedule({notifications: [{id: 2, title: 'ALARM', body: 'Tes notifikasi berhasil', channelId: 'alarm2',
-    schedule: {at: new Date(Date.now() + 10000), allowWhileIdle: true}}]});
-  log('keluar dari aplikasi sekarang, tunggu 10 detik');
+  startTimer(10);
+  syncing.then(async () => {
+    const n = (await LN.getPending()).notifications.length;
+    $('notifTest').textContent = n ? '[terjadwal! keluar sekarang]' : '[gagal dijadwalkan, cek izin]';
+    setTimeout(() => $('notifTest').textContent = '[tes notifikasi 10 detik]', 9000);
+  });
 };
 
 /* ---------- Bunyi / snooze ---------- */
@@ -293,13 +308,39 @@ function ring(item){ queue.push(item); if (queue.length === 1) showRing(); }
 function showRing(){
   const q = queue[0];
   $('ring').style.display = q ? 'flex' : 'none';
-  if (!q) return stopSound();
+  if (!q){ glitch(false); return stopSound(); }
+  glitch(true);
   $('ringText').textContent = q.text;
   play(q.sound, q.volume);
   if (window.Notification && Notification.permission === 'granted') try { new Notification('Alarm', {body: q.text}); } catch {}
   navigator.vibrate?.([500,200,500]);
 }
-function dismiss(){ queue.shift(); showRing(); }
+let fx;
+document.querySelectorAll('.run span').forEach(e => e.textContent = 'ERROR 0xC3XY // SYSTEM BREACH // BANGUN SEKARANG // ACCESS DENIED // '.repeat(6));
+function glitch(on){
+  clearInterval(fx); $('err').textContent = '';
+  if (!on) return;
+  const c = $('rain'), g = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const drops = Array.from({length: Math.ceil(c.width/14)}, () => Math.random()*c.height);
+  const chars = '01ABCDEF#$%&<>/\\*';
+  const msg = ['ERROR 0x0C3XY: WAKTU HABIS','[!] sistem tidur dibobol','root@cxy:~# bangunkan --paksa','FATAL: pengguna belum bangun','decrypting alarm... 99%','[WARN] tombol snooze terdeteksi'];
+  const lines = [];
+  let n = 0;
+  fx = setInterval(() => {
+    g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0,0,c.width,c.height);
+    g.fillStyle = '#33ff66'; g.font = '14px monospace';
+    drops.forEach((y,i) => {
+      g.fillText(chars[Math.random()*chars.length|0], i*14, y);
+      drops[i] = y > c.height ? 0 : y + 16;
+    });
+    if (n++ % 6 === 0){
+      lines.push(msg[Math.random()*msg.length|0]);
+      $('err').textContent = lines.slice(-6).join('\n');
+    }
+  }, 70);
+}
+function dismiss(){ queue.shift(); LN?.removeAllDeliveredNotifications(); showRing(); }
 function snooze(){
   const q = queue[0]; if (!q) return;
   if (q.alarm){ q.alarm.snoozeAt = Date.now() + q.alarm.snooze*60000; q.alarm.on = true; saveAlarms(); log(`snooze ${q.alarm.snooze} menit`); }
@@ -310,7 +351,8 @@ $('off').onclick = dismiss;
 $('snz').onclick = snooze;
 
 /* ---------- Timer ---------- */
-let tEnd = 0;
+let tEnd = load('tEnd', 0);
+if (tEnd < Date.now() - 300000) tEnd = 0;
 function startTimer(sec){ if (sec > 0){ tEnd = Date.now() + sec*1000; log(`timer ${sec} detik dimulai`); syncNative(); tick(); } }
 $('tStart').onclick = () => startTimer((+$('tMin').value)*60 + (+$('tSec').value));
 $('tStop').onclick = () => { tEnd = 0; syncNative(); tick(); };
@@ -330,6 +372,7 @@ function tick(){
   $('clock').textContent = `${pad(h12 ? h%12 || 12 : h)}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   $('date').textContent = now.toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'}) + (h12 ? (h < 12 ? ' · AM' : ' · PM') : '');
 
+  if (LN && document.hidden) return;
   let changed = false;
   alarms.forEach(a => {
     const snoozed = a.snoozeAt && t >= a.snoozeAt;
@@ -345,9 +388,10 @@ function tick(){
   if (changed) saveAlarms();
 
   let left = tEnd ? Math.ceil((tEnd - t)/1000) : 0;
-  if (tEnd && left <= 0){ tEnd = left = 0; ring({text:'Timer selesai', sound:$('sound').value, volume:$('vol').value/100}); }
+  if (tEnd && left <= 0){ tEnd = left = 0; store('tEnd', 0); ring({text:'Timer selesai', sound:$('sound').value, volume:$('vol').value/100}); }
   $('tView').textContent = `${pad(Math.floor(left/3600))}:${pad(Math.floor(left/60)%60)}:${pad(left%60)}`;
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 $('fmt').onclick = () => { h12 = !h12; store('h12', h12); tick(); };
 $('theme').onchange = e => { document.documentElement.style.setProperty('--c', e.target.value); store('theme', e.target.value); };
 
