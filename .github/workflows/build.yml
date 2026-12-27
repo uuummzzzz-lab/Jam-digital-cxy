@@ -21,12 +21,13 @@ jobs:
       - name: Siapkan proyek
         run: |
           mkdir -p www assets
-          cp jam-terminal.html www/index.html
-          cp icon.png assets/logo.png
+          ls -la
+          cp "$(ls jam-digital-cxy*.html *.html 2>/dev/null | head -1)" www/index.html
+          cp "$(ls icon*.png *.png 2>/dev/null | head -1)" assets/logo.png
           npm init -y
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
           npm i -D @capacitor/assets
-          npx cap init "Jam Terminal" com.c3xy.jam --web-dir www
+          npx cap init "Jam Digital CXY" com.c3xy.jam --web-dir www
           npx cap add android
 
       - name: Pasang ikon
@@ -45,5 +46,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JamTerminal-APK
+          name: JamDigitalCXY-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
