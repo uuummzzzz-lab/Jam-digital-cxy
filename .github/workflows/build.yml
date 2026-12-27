@@ -23,7 +23,23 @@ jobs:
           mkdir -p www assets
           ls -la
           cp "$(ls jam-digital-cxy*.html *.html 2>/dev/null | head -1)" www/index.html
-          cp "$(ls icon*.png *.png 2>/dev/null | head -1)" assets/logo.png
+          cat > assets/logo.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+          <rect width="1024" height="1024" fill="#050a06"/>
+          <g fill="none" stroke="#33ff66" stroke-width="22">
+          <rect x="170" y="210" width="684" height="604" rx="48"/>
+          <path d="M170 330H854"/>
+          <path d="M235 650l60 40-60 40M330 735h110"/>
+          <path d="M270 440l40-30v180M370 440c0-40 90-40 90 0c0 40-90 100-90 150h95"/>
+          <rect x="560" y="410" width="85" height="180" rx="42"/>
+          <rect x="690" y="410" width="85" height="180" rx="42"/>
+          </g>
+          <g fill="#33ff66">
+          <circle cx="230" cy="270" r="18"/><circle cx="290" cy="270" r="18"/><circle cx="350" cy="270" r="18"/>
+          <circle cx="512" cy="465" r="17"/><circle cx="512" cy="545" r="17"/>
+          </g>
+          </svg>
+          SVG
           npm init -y
           npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
           npm i -D @capacitor/assets
